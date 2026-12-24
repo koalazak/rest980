@@ -55,6 +55,9 @@ function startMissionLoop () {
     $.get('/api/local/info/mission', function (data) {
       messageHandler(data);
       setTimeout(startMissionLoop, updateEvery);
+    }).fail(function (xhr) {
+      $('#mapStatus').text(failureText(xhr));
+      setTimeout(startMissionLoop, Math.max(updateEvery, 1000));
     });
   } else {
     $('#mapStatus').html('stopped');
@@ -190,6 +193,11 @@ function shiftCanvas (ctx, w, h, dx, dy) {
   ctx.putImageData(imageData, dx, dy);
 }
 
+function failureText (xhr) {
+  var reason = xhr.responseJSON && xhr.responseJSON.message;
+  return 'Failed: ' + (reason || (xhr.status ? 'HTTP ' + xhr.status : 'no response'));
+}
+
 function saveValues () {
   var values = {
     'offsetX': getValue('#offsetx', xOffset),
@@ -199,6 +207,9 @@ function saveValues () {
     'pointIntervalMs': updateEvery
   };
   $.post('/map/values', values, function (data) {
+    $('#apiresponse').text('ok');
+  }).fail(function (xhr) {
+    $('#apiresponse').text(failureText(xhr));
   });
 }
 
@@ -254,6 +265,9 @@ $('.action').on('click', function () {
   $.get(path, function (data) {
     me.button('reset');
     $('#apiresponse').html(JSON.stringify(data));
+  }).fail(function (xhr) {
+    me.button('reset');
+    $('#apiresponse').text(failureText(xhr));
   });
 });
 
