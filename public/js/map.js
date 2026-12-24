@@ -15,6 +15,7 @@ var textLayer;
 
 var lastPhase = '';
 var mapping = true;
+var pointUrl = null;
 
 function startApp () {
   pathLayer = document.getElementById('path_layer');
@@ -51,8 +52,9 @@ function startApp () {
 
 function startMissionLoop () {
   if (mapping) {
+    if (!pointUrl) return findPointUrl();
     $('#mapStatus').html('getting point...');
-    $.get('/api/local/info/mission', function (data) {
+    $.get(pointUrl, function (data) {
       messageHandler(data);
       setTimeout(startMissionLoop, updateEvery);
     });
@@ -61,16 +63,27 @@ function startMissionLoop () {
   }
 }
 
+// firmware 2 only reports the position in the full state, not in the mission
+function findPointUrl () {
+  $.get('/api/info/capabilities', function (data) {
+    pointUrl = data.state ? '/api/local/info/state' : '/api/local/info/mission';
+    startMissionLoop();
+  }).fail(function () {
+    setTimeout(startMissionLoop, 1000);
+  });
+}
+
 function messageHandler (msg) {
-  // msg is the object returned by dorita980.getMission() promise.
+  // msg is dorita980's getRobotState() on firmware 2, getMission() on firmware 1.
   if (msg.cleanMissionStatus) {
     // firmware version 2
     msg.ok = msg.cleanMissionStatus;
     msg.ok.pos = msg.pose;
     msg.ok.batPct = msg.batPct;
-    $('#bin').html(msg.bin.present);
+    $('#bin').html(msg.bin ? msg.bin.present : '');
     $('#nMssn').html(msg.ok.nMssn);
   }
+  if (!msg.ok) return; // nothing from the robot yet
   msg.ok.time = new Date().toISOString();
   $('#mapStatus').html('drawing...');
   $('#last').html(msg.ok.time);
@@ -84,6 +97,7 @@ function messageHandler (msg) {
   $('#expireM').html(msg.ok.expireM);
   $('#rechrgM').html(msg.ok.rechrgM);
   $('#notReady').html(msg.ok.notReady);
+  if (!msg.ok.pos || !msg.ok.pos.point) return; // no position to draw
   $('#theta').html(msg.ok.pos.theta);
   $('#x').html(msg.ok.pos.point.x);
   $('#y').html(msg.ok.pos.point.y);
