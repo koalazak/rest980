@@ -18,6 +18,11 @@ var basicAuthUser = process.env.BASIC_AUTH_USER || config.basicAuthUser;
 var basicAuthPass = process.env.BASIC_AUTH_PASS || config.basicAuthPass;
 var publicRoutes = [];
 
+// One without the other would leave auth off without a word.
+if (!basicAuthUser !== !basicAuthPass) {
+  throw new Error('Set both BASIC_AUTH_USER and BASIC_AUTH_PASS (config: basicAuthUser, basicAuthPass), or neither.');
+}
+
 var authHandler = function (req, res, next) {
   // Allow if basic auth is not enabled
   if (!basicAuthUser || !basicAuthPass) return next();
